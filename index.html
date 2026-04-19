@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>♿ 東京 5 天 4 夜輪椅無障礙行前手冊</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Chosen Palette: Warm Neutrals with Muted Functional Accents (Stone, Amber, Emerald, Rose) -->
+<!-- Application Structure Plan: The SPA uses a dashboard-style tabbed interface to organize the 5-day itinerary. This allows the user to focus on one day at a time without overwhelming them with text, which is crucial for mobile use on the go. A persistent top bar shows global info (hotel). Each daily tab contains an introductory context paragraph, a dynamic battery/distance chart (critical for their specific anxiety), a step-by-step timeline, and prominent safety/facility cards. A dedicated "Preparation & Emergency" tab centralizes tools and phrases. -->
+<!-- Visualization & Content Choices: Daily Distance -> Goal: Inform/Change -> Horizontal Bar Chart (Chart.js) mapped against 16km max capacity -> Interaction: Updates per tab click -> Justification: Visually demonstrates if a second battery is needed and remaining safety margin. Transport/Routes -> Goal: Organize -> Timeline layout -> Justification: Clear sequential reading for navigation. NO SVG used; using Unicode emojis for iconography. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<style>
+.chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    height: 30vh;
+    max-height: 250px;
+}
+@media (min-width: 768px) {
+    .chart-container {
+        height: 250px;
+    }
+}
+body {
+    background-color: #FAFAF9;
+    color: #44403C;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.tab-btn.active {
+    background-color: #44403C;
+    color: #FAFAF9;
+    border-color: #44403C;
+}
+.hide {
+    display: none;
+}
+.card-shadow {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+</style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+<header class="bg-stone-800 text-stone-50 py-6 px-4 md:px-8 shadow-md">
+    <div class="max-w-5xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-bold tracking-wide">♿ 東京 5天4夜 輪椅無障礙行前手冊</h1>
+            <p class="text-stone-300 mt-1 text-sm md:text-base">專為電動輪椅使用者設計的安心旅程 (5/18 - 5/22)</p>
+        </div>
+        <div class="bg-stone-700/50 rounded-lg p-3 text-sm border border-stone-600">
+            <p class="flex items-center gap-2">🏨 <span class="font-semibold">住宿飯店：</span> Metropolitan Tokyo Ikebukuro</p>
+            <p class="flex items-center gap-2 mt-1">📞 <span class="font-semibold">飯店電話：</span> +81 3-3980-1111</p>
+        </div>
+    </div>
+</header>
+
+<main class="flex-grow max-w-5xl mx-auto w-full px-4 py-8 flex flex-col gap-8">
+
+    <section class="bg-white rounded-xl p-5 card-shadow border border-stone-100">
+        <h2 class="text-xl font-bold text-stone-800 mb-3 flex items-center gap-2">🧭 行程導航與總覽</h2>
+        <p class="text-stone-600 mb-6 leading-relaxed">
+            本應用程式將您的東京自由行拆解為每日任務。點擊下方按鈕可切換每日行程。每個行程頁面皆包含該區的無障礙動線、精算過的移動距離，以及為您電動輪椅量身打造的電量消耗預估圖表。請務必隨時留意圖表中的「換電提示」。
+        </p>
+        <div class="flex flex-wrap gap-2 md:gap-4" id="nav-container">
+        </div>
+    </section>
+
+    <div id="content-container" class="transition-opacity duration-300">
+    </div>
+
+</main>
+
+<footer class="bg-stone-200 py-6 text-center text-stone-500 text-sm mt-auto border-t border-stone-300">
+    <p>設計為確保輪椅旅途安全、安心。請隨時確認電池狀況並善用求助資源。</p>
+</footer>
+
+<script>
+const appData = {
+    days: [
+        {
+            id: "day1",
+            label: "Day 1 (5/18)",
+            title: "抵達池袋與陽光城",
+            theme: "輕鬆活動與環境熟悉",
+            intro: "今日重點在於順利抵達飯店並熟悉周邊環境。池袋大都會飯店交通極度便利，行程安排在周邊的 Sunshine City，全區皆在第一顆電池的續航安全範圍內，讓您能輕鬆適應日本的無障礙設施。",
+            distance: 3.5,
+            batteryNote: "第一顆電池電力充裕。",
+            routes: [
+                { title: "機場 ➔ 池袋站", detail: "搭乘 N'EX 成田特快或 Skyliner。", icon: "🚆" },
+                { title: "池袋站 ➔ 飯店", detail: "從「池袋站西口（南）」電梯出站，路徑平坦。距離約 300 公尺 | 時間：5-8 分鐘。", icon: "♿" },
+                { title: "飯店 ➔ Sunshine City", detail: "經由池袋站地下通路（全程有無障礙坡道/電梯）前往。單程距離約 900 公尺 | 時間：15 分鐘。", icon: "♿" }
+            ],
+            attractions: "陽光水族館（電梯直達 10 樓）、展望台。",
+            toilets: "池袋站內、飯店大廳、Sunshine City 各樓層。",
+            charging: "Sunshine City 服務台、飯店房間。"
+        },
+        {
+            id: "day2",
+            label: "Day 2 (5/19)",
+            title: "淺草古都與晴空塔",
+            theme: "體驗江戶風情與世界第一高塔",
+            intro: "今日將跨越不同地鐵線，體驗傳統與現代的東京。地鐵轉乘會消耗部分電力，但淺草至晴空塔的沿河路線平坦優美。抵達晴空塔後將是您檢查並可能更換電池的最佳時機。",
+            distance: 6.0,
+            batteryNote: "到達晴空塔後檢查第一顆電池，若剩餘 1-2 格請直接更換。",
+            routes: [
+                { title: "池袋 ➔ 上野 ➔ 淺草", detail: "搭乘 JR 山手線至「上野站」，轉乘銀座線至「淺草站」。淺草站由 1 號出口電梯出站。", icon: "🚆" },
+                { title: "淺草 ➔ 晴空塔", detail: "建議沿著「吾妻橋」行駛，經過隅田川步道，全程無障礙。距離約 1.5 km | 時間：25 分鐘。", icon: "♿" }
+            ],
+            attractions: "淺草寺（面向本堂左側有大型景觀升降梯可進入大殿）、晴空塔（全程無障礙，商場走道寬敞）。",
+            toilets: "淺草文化觀光中心、晴空塔商場各樓層。",
+            charging: "淺草文化觀光中心、晴空塔 1 樓服務台。"
+        },
+        {
+            id: "day3",
+            label: "Day 3 (5/20)",
+            title: "明治神宮與澀谷",
+            theme: "森林步道與都會繁華 (電力挑戰日)",
+            intro: "注意！今天是本次旅程的「電力挑戰日」。明治神宮的路徑較長，且澀谷為丘陵地形有些許坡度。本區間圖表將顯示較高的耗電量，請務必按照指示在離開明治神宮後立刻更換電池。",
+            distance: 8.0,
+            batteryNote: "必備！離開明治神宮後，前往澀谷前請務必更換第二顆電池。",
+            routes: [
+                { title: "池袋 ➔ 原宿", detail: "搭乘 JR 山手線。「表參道口」電梯出站。", icon: "🚆" },
+                { title: "原宿站 ↔ 大殿來回", detail: "參道兩側有「輪椅專用石板路」，請避免走中間的碎石路。約 2.2 km | 時間：50 分鐘。", icon: "♿" },
+                { title: "原宿 ➔ 澀谷", detail: "沿著「明治通」人行道行駛，非常寬敞平坦。距離約 1.5 km | 時間：25 分鐘。", icon: "♿" }
+            ],
+            attractions: "明治神宮、澀谷 Shibuya Sky（需預約，輪椅可上露天頂樓，有專用電梯）。",
+            toilets: "明治神宮文化館、澀谷 Scramble Square 百貨。",
+            charging: "澀谷 Hikarie 百貨服務台、宮下公園星巴克。"
+        },
+        {
+            id: "day4",
+            label: "Day 4 (5/21)",
+            title: "上野公園與秋葉原",
+            theme: "文化洗禮與電玩聖地",
+            intro: "今日行程集中在平坦開闊的區域。上野公園路徑單純，前往秋葉原的中央通也非常適合輪椅行駛。商場如友都八喜皆有完善的無障礙設施，整體行程對電池的負擔屬中等。",
+            distance: 6.0,
+            batteryNote: "電力穩定，視情況於下午更換第二顆電池。",
+            routes: [
+                { title: "池袋 ➔ 上野", detail: "搭乘 JR 山手線。「公園口」電梯出站，出來即是公園。", icon: "🚆" },
+                { title: "上野 ➔ 秋葉原", detail: "沿著中央通行駛，直線路徑，沿路有很多商店可逛。距離約 1.5 km | 時間：20 分鐘。", icon: "♿" }
+            ],
+            attractions: "上野恩賜公園（國立科學博物館、動物園）、秋葉原友都八喜（無障礙專用電梯與寬敞通道）。",
+            toilets: "上野公園內多處、秋葉原友都八喜百貨。",
+            charging: "上野動物園服務中心、秋葉原友都八喜。"
+        },
+        {
+            id: "day5",
+            label: "Day 5 (5/22)",
+            title: "銀座逛街與返程",
+            theme: "精品大街與最後採買",
+            intro: "旅程最後一天安排在道路極度寬敞平整的銀座。這區的百貨密集度高，尋找多功能廁所或充電資源最為容易。行程保留了充足的電力與時間讓您順利返回飯店並前往機場。",
+            distance: 4.0,
+            batteryNote: "單顆電池足以應付今日主要行程。",
+            routes: [
+                { title: "池袋 ➔ 銀座", detail: "搭乘地鐵「丸之內線」。銀座站 A7/A8 出口電梯至地面。", icon: "🚆" },
+                { title: "銀座內部移動", detail: "銀座步行者天國，路面極其平整。百貨連通便利。", icon: "♿" },
+                { title: "銀座 ➔ 池袋 ➔ 機場", detail: "返回飯店取行李，搭乘對應快線前往機場。", icon: "✈️" }
+            ],
+            attractions: "銀座步行者天國、GINZA SIX（頂樓有無障礙花園可俯瞰全景）。",
+            toilets: "銀座三越、GINZA SIX（密度最高，極好找）。",
+            charging: "銀座三越服務台、GINZA SIX 休息區。"
+        }
+    ],
+    emergency: {
+        id: "prep",
+        label: "行前準備與求助",
+        title: "備忘錄與緊急實用工具",
+        intro: "此區塊集中了所有行前必須了解的無障礙特殊服務規則，以及突發狀況時的求助資訊與日文短語。建議在搭乘交通工具或電力低於 30% 時開啟此頁面對照。",
+        checklist: [
+            { title: "乘車板服務 (Slope Board)", desc: "進入地鐵/JR閘門時，主動向站務員出示車票並告知目的地，他們會聯繫目標站並準備斜坡板協助上下車。" },
+            { title: "廁所關鍵字", desc: "請尋找「多目的トイレ」或「だれでもトイレ」。日本百貨與地鐵站普及率極高。" },
+            { title: "電力管理原則", desc: "第 1 顆電池用完即更換第 2 顆。若第 2 顆剩餘電力低於 30%，請立即停止行程，前往標註的緊急充電點或回飯店。" }
+        ],
+        apps: [
+            { name: "Google Maps", use: "導航時記得開啟「有無障礙設施」選項。" },
+            { name: "Check A Toilet", use: "專門找日本無障礙廁所的 App。" },
+            { name: "乘換案內", use: "可勾選「優選有無障礙設施」，查詢地鐵電梯最方便的車廂序號。" }
+        ],
+        phrases: [
+            { jp: "すみません、車椅子用のエレベーターはどこですか？", tw: "不好意思，請問輪椅專用電梯在哪裡？" },
+            { jp: "車椅子のスロープをお願いできますか？", tw: "可以麻煩您準備輪椅斜坡板嗎？" },
+            { jp: "コンセントを少しお借りしてもよろしいですか？", tw: "請問可以借用一下插座充電嗎？(緊急時向服務台詢問)" }
+        ]
+    }
+};
+
+let currentChart = null;
+
+function renderNavigation() {
+    const navContainer = document.getElementById('nav-container');
+    
+    appData.days.forEach((day, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'tab-btn px-4 py-2 rounded-full border border-stone-300 font-medium text-stone-600 hover:bg-stone-100 transition-colors focus:outline-none';
+        btn.innerText = day.label;
+        btn.onclick = () => renderDayView(index, btn);
+        navContainer.appendChild(btn);
+    });
+
+    const prepBtn = document.createElement('button');
+    prepBtn.className = 'tab-btn px-4 py-2 rounded-full border border-stone-300 font-medium text-rose-600 hover:bg-rose-50 transition-colors focus:outline-none flex items-center gap-1';
+    prepBtn.innerHTML = '🚨 準備與求助';
+    prepBtn.onclick = () => renderEmergencyView(prepBtn);
+    navContainer.appendChild(prepBtn);
+
+    renderDayView(0, navContainer.children[0]);
+}
+
+function updateNavStyles(activeBtn) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    activeBtn.classList.add('active');
+}
+
+function renderDayView(dayIndex, activeBtn) {
+    updateNavStyles(activeBtn);
+    const day = appData.days[dayIndex];
+    const container = document.getElementById('content-container');
+    
+    let routesHtml = day.routes.map(r => `
+        <div class="relative pl-8 py-3 border-l-2 border-stone-200 last:border-0">
+            <div class="absolute -left-3.5 top-3 text-xl bg-white rounded-full p-1 border border-stone-200">${r.icon}</div>
+            <h4 class="font-bold text-stone-800">${r.title}</h4>
+            <p class="text-stone-600 mt-1 text-sm md:text-base">${r.detail}</p>
+        </div>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div class="flex flex-col gap-6">
+                <div class="bg-white rounded-xl p-6 card-shadow border border-stone-100">
+                    <span class="inline-block px-3 py-1 bg-stone-100 text-stone-600 rounded-full text-xs font-bold tracking-wider mb-3">${day.label}</span>
+                    <h2 class="text-2xl font-bold text-stone-800 mb-2">${day.title}</h2>
+                    <h3 class="text-lg text-amber-700 font-medium mb-4">🎯 主題：${day.theme}</h3>
+                    <p class="text-stone-600 leading-relaxed">${day.intro}</p>
+                </div>
+
+                <div class="bg-white rounded-xl p-6 card-shadow border border-stone-100 flex flex-col justify-center">
+                    <h3 class="text-lg font-bold text-stone-800 mb-4 flex items-center gap-2">🔋 預估電量消耗圖表</h3>
+                    <p class="text-sm text-stone-500 mb-4">總容量: 16km (電池1: 8km + 電池2: 8km)。今日預估: <strong class="text-stone-800">${day.distance}km</strong></p>
+                    <div class="chart-container">
+                        <canvas id="batteryChart"></canvas>
+                    </div>
+                    <div class="mt-4 p-3 bg-amber-50 rounded-lg border border-amber-100 text-amber-800 text-sm flex gap-2">
+                        <span>⚡</span>
+                        <p><strong>換電建議：</strong>${day.batteryNote}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-6">
+                <div class="bg-white rounded-xl p-6 card-shadow border border-stone-100">
+                    <h3 class="text-lg font-bold text-stone-800 mb-4 flex items-center gap-2">📍 詳細動線與景點</h3>
+                    <div class="mb-6">
+                        ${routesHtml}
+                    </div>
+                    <div class="bg-stone-50 p-4 rounded-lg border border-stone-100">
+                        <h4 class="font-bold text-stone-800 text-sm mb-1">主要景點特色</h4>
+                        <p class="text-stone-600 text-sm">${day.attractions}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-emerald-50 rounded-xl p-5 border border-emerald-100">
+                        <h4 class="font-bold text-emerald-800 flex items-center gap-2 mb-2">🚻 無障礙廁所</h4>
+                        <p class="text-emerald-700 text-sm leading-relaxed">${day.toilets}</p>
+                    </div>
+                    <div class="bg-rose-50 rounded-xl p-5 border border-rose-100">
+                        <h4 class="font-bold text-rose-800 flex items-center gap-2 mb-2">🚨 緊急充電點</h4>
+                        <p class="text-rose-700 text-sm leading-relaxed">${day.charging}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    renderChart(day.distance);
+}
+
+function renderEmergencyView(activeBtn) {
+    updateNavStyles(activeBtn);
+    const data = appData.emergency;
+    const container = document.getElementById('content-container');
+
+    let checklistHtml = data.checklist.map(item => `
+        <li class="flex gap-3 items-start">
+            <span class="text-amber-500 mt-1">📌</span>
+            <div>
+                <strong class="text-stone-800 block">${item.title}</strong>
+                <span class="text-stone-600 text-sm">${item.desc}</span>
+            </div>
+        </li>
+    `).join('');
+
+    let appsHtml = data.apps.map(app => `
+        <div class="p-3 bg-stone-50 rounded-lg border border-stone-200">
+            <strong class="text-blue-700 block mb-1">📱 ${app.name}</strong>
+            <span class="text-stone-600 text-sm">${app.use}</span>
+        </div>
+    `).join('');
+
+    let phrasesHtml = data.phrases.map(p => `
+        <div class="p-4 bg-white rounded-lg border border-stone-200 shadow-sm">
+            <p class="font-bold text-lg text-stone-800 mb-1">${p.jp}</p>
+            <p class="text-stone-500 text-sm">${p.tw}</p>
+        </div>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="bg-white rounded-xl p-6 md:p-8 card-shadow border border-stone-100">
+            <h2 class="text-2xl font-bold text-stone-800 mb-2 flex items-center gap-2">🆘 ${data.title}</h2>
+            <p class="text-stone-600 mb-8 max-w-3xl">${data.intro}</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h3 class="text-lg font-bold text-stone-800 border-b border-stone-200 pb-2 mb-4">✅ 準備清單與原則</h3>
+                    <ul class="flex flex-col gap-4">
+                        ${checklistHtml}
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-bold text-stone-800 border-b border-stone-200 pb-2 mb-4">📲 推薦 App 應用</h3>
+                    <div class="flex flex-col gap-3">
+                        ${appsHtml}
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-10 pt-6 border-t border-stone-200">
+                <h3 class="text-lg font-bold text-stone-800 mb-4 flex items-center gap-2">🗣️ 實用求助日語</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    ${phrasesHtml}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function renderChart(distance) {
+    const ctx = document.getElementById('batteryChart');
+    if (!ctx) return;
+
+    if (currentChart) {
+        currentChart.destroy();
+    }
+
+    const maxCapacity = 16;
+    const remaining = maxCapacity - distance;
+    
+    let barColor = '#10B981';
+    if (distance > 8) barColor = '#F59E0B'; 
+    if (distance > 13) barColor = '#EF4444';
+
+    currentChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['行駛里程消耗'],
+            datasets: [
+                {
+                    label: '預估消耗距離 (km)',
+                    data: [distance],
+                    backgroundColor: barColor,
+                    borderRadius: 4,
+                    borderWidth: 0,
+                    barThickness: 40
+                },
+                {
+                    label: '剩餘安全電量 (km)',
+                    data: [remaining],
+                    backgroundColor: '#E7E5E4',
+                    borderRadius: 4,
+                    borderWidth: 0,
+                    barThickness: 40
+                }
+            ]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { font: { family: "'Segoe UI', sans-serif" } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.dataset.label + ': ' + context.raw + ' km';
+                        }
+                    }
+                },
+                annotation: {
+                    annotations: {
+                        line1: {
+                            type: 'line',
+                            xMin: 8,
+                            xMax: 8,
+                            borderColor: '#44403C',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            label: {
+                                display: true,
+                                content: '需更換第2顆電池',
+                                position: 'end'
+                            }
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    max: 16,
+                    title: { display: true, text: '總距離 (公里)' },
+                    grid: { color: '#F5F5F4' }
+                },
+                y: {
+                    stacked: true,
+                    grid: { display: false }
+                }
+            }
+        },
+        plugins: [{
+            id: 'batteryMarker',
+            beforeDraw: (chart) => {
+                const xAxis = chart.scales.x;
+                const yAxis = chart.scales.y;
+                const ctx = chart.ctx;
+                const xPos = xAxis.getPixelForValue(8);
+                
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(xPos, yAxis.top);
+                ctx.lineTo(xPos, yAxis.bottom);
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#44403C';
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                
+                ctx.fillStyle = '#44403C';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('電池更換點', xPos, yAxis.top - 5);
+                ctx.restore();
+            }
+        }]
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    renderNavigation();
+});
+</script>
+
+</body>
+</html>
